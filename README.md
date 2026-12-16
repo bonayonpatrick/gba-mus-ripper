@@ -9,29 +9,71 @@ ROM  ──►  every song          ──►  Standard MIDI files   (.mid)
 
 Load the `.mid` files with the matching `.sf2` in any MIDI player or DAW (VLC with a soundfont, FluidSynth, VirtualMIDISynth, Reaper, etc.) and you get the game's music with the game's own instruments.
 
-The whole tool is a single Python file with a colourful, progress-bar command-line interface.
+The tool is a small Python package (`gba_mus_ripper/`) with a colourful, progress-bar command-line interface.
 
 ---
 
-## Requirements
+## Project layout
+
+```
+gba-mus-ripper/
+├── pyproject.toml
+├── requirements.txt
+├── LICENSE
+├── README.md
+└── gba_mus_ripper/
+    ├── __init__.py         version + package docstring
+    ├── __main__.py         lets you run `python -m gba_mus_ripper`
+    ├── cli.py               argument parsing, help text, main()
+    ├── commands.py          orchestration — what each CLI command does
+    ├── sappy_detector.py    locates the Sappy sound engine in a ROM
+    ├── song_ripper.py       Sappy sequence      -> MIDI
+    ├── soundfont_ripper.py  Sappy voicegroups   -> SF2
+    ├── gba_instr.py         ROM voicegroups     -> SF2 instruments
+    ├── gba_samples.py       ROM samples         -> SF2 samples
+    ├── sf2.py                SoundFont 2.1 file assembler
+    ├── sf2_types.py          SoundFont 2 enums / value types
+    ├── midi.py               Standard MIDI File (format 0) writer
+    ├── ui.py                 terminal UI (rich-based)
+    ├── utils.py              small helpers + embedded/bundled binary data
+    └── data/
+        └── psg_data.raw      Game Boy pulse / noise samples (bundled)
+```
+
+Each module is focused on one stage of the pipeline, and the dependency
+graph only ever points "downward" (e.g. `song_ripper` depends on `midi`,
+never the other way round) — see the docstring at the top of each file for
+what it does and what it imports.
+
+`psg_data.raw` now ships **inside the package** (`gba_mus_ripper/data/`), so
+you no longer need to keep a loose copy next to a script. The Golden Sun
+synth data is still tiny enough to stay embedded directly in `utils.py`.
+
+---
+
+## Installing
+
+### Option A — editable install (recommended for development)
+
+```bash
+pip install -e .
+```
+
+This installs the `rich` dependency, registers the package, and adds a
+`gba-mus-ripper` command to your PATH.
+
+### Option B — just install dependencies and run in place
+
+```bash
+pip install -r requirements.txt
+python -m gba_mus_ripper game.gba -o output
+```
+
+Either way you need:
 
 - Python 3.9 or newer
-- The `rich` package:
-
-  ```
-  pip install rich
-  ```
-
+- The `rich` package (installed automatically by either option above)
 - A GBA ROM dump you own (`.gba`)
-
-## Files
-
-| File | Required | Purpose |
-|------|----------|---------|
-| `main.py` | yes | The program |
-| `psg_data.raw` | recommended | Game Boy pulse / noise samples. Keep it **in the same folder** as the script. Without it, those instruments are skipped (the program warns you). |
-
-(The small Golden Sun synth data is built into the script.)
 
 ---
 
@@ -39,8 +81,10 @@ The whole tool is a single Python file with a colourful, progress-bar command-li
 
 Rip everything from a ROM:
 
-```
-python main.py game.gba -o output
+```bash
+gba-mus-ripper game.gba -o output
+# or, without installing:
+python -m gba_mus_ripper game.gba -o output
 ```
 
 That's it. The program finds the sound engine, locates the song table, converts every song to MIDI, and builds the SoundFont. When it finishes you'll have:
@@ -61,15 +105,15 @@ Open any `.mid` with `game.sf2` as its soundfont.
 
 ## Commands
 
-Run `python main.py` with no arguments, or add `-h` to any command, to see the built-in help.
+Run `gba-mus-ripper` with no arguments, or add `-h` to any command, to see the built-in help.
 
 ### `rip` — whole ROM (default)
 
 ```
-python main.py [rip] ROM [ADDRESS] [options]
+gba-mus-ripper [rip] ROM [ADDRESS] [options]
 ```
 
-`rip` is the default, so `python main.py game.gba` works.
+`rip` is the default, so `gba-mus-ripper game.gba` works.
 
 | Option | What it does |
 |--------|--------------|
@@ -85,7 +129,7 @@ python main.py [rip] ROM [ADDRESS] [options]
 ### `detect` — inspect the sound engine
 
 ```
-python main.py detect game.gba
+gba-mus-ripper detect game.gba
 ```
 
 Shows where the engine lives and its settings (sample rate, polyphony, main volume, song table address). Useful to check whether a ROM is compatible before ripping.
@@ -93,7 +137,7 @@ Shows where the engine lives and its settings (sample rate, polyphony, main volu
 ### `song` — convert one song
 
 ```
-python main.py song ROM OUT.mid ADDRESS [options]
+gba-mus-ripper song ROM OUT.mid ADDRESS [options]
 ```
 
 | Option | What it does |
@@ -110,7 +154,7 @@ The result panel prints the song's **instrument bank address**, which you can fe
 ### `soundfont` — build a SoundFont
 
 ```
-python main.py soundfont ROM OUT.sf2 ADDRESS [ADDRESS ...] [options]
+gba-mus-ripper soundfont ROM OUT.sf2 ADDRESS [ADDRESS ...] [options]
 ```
 
 (`sf2` and `sf` also work as the command name.)
@@ -165,23 +209,23 @@ Each folder is self-contained: its songs go with its own `.sf2`. Handy when you 
 
 ```bash
 # Everything, General MIDI preset names, into ./music
-python main.py game.gba -o music --gm
+gba-mus-ripper game.gba -o music --gm
 
 # One folder per sound bank, with a per-song table
-python main.py game.gba -o music --sb -v
+gba-mus-ripper game.gba -o music --sb -v
 
 # Check a ROM first
-python main.py detect game.gba
+gba-mus-ripper detect game.gba
 
 # Use a song table address you found yourself
-python main.py game.gba 0x1A2B3C -o music
+gba-mus-ripper game.gba 0x1A2B3C -o music
 
 # A single song, then its SoundFont
-python main.py song game.gba title.mid 0x6F4E10 -b 0 --lv --sv
-python main.py soundfont game.gba title.sf2 0x6A0000
+gba-mus-ripper song game.gba title.mid 0x6F4E10 -b 0 --lv --sv
+gba-mus-ripper soundfont game.gba title.sf2 0x6A0000
 
 # Quiet mode for scripts (only errors are printed)
-python main.py game.gba -o music -q
+gba-mus-ripper game.gba -o music -q
 ```
 
 Older single-dash spellings from the original tools still work, for example `-sb`, `-gm`, `-b0`, `-s22050` and `-mv15`.
@@ -208,10 +252,10 @@ The final panel shows counts, sizes, time taken and a tree of the files written.
 ## Troubleshooting
 
 **"No sound engine was found" / "Only a partial sound engine was found"**
-The ROM probably doesn't use Sappy, or the engine was modified. If you know where the song table is (from a hex editor or another tool), pass its address: `python main.py game.gba 0x...`. In that mode the sample rate defaults to 22050 Hz and main volume to 15.
+The ROM probably doesn't use Sappy, or the engine was modified. If you know where the song table is (from a hex editor or another tool), pass its address: `gba-mus-ripper game.gba 0x...`. In that mode the sample rate defaults to 22050 Hz and main volume to 15.
 
 **"psg_data.raw not found"**
-Put `psg_data.raw` in the same folder as `main.py` (or run the script from the folder that contains it). Otherwise Game Boy pulse and noise instruments are silent.
+This ships inside the package (`gba_mus_ripper/data/psg_data.raw`), so it should always be found for a normal install. If you're running from a partial checkout or a custom build, drop your own copy in the current working directory as a fallback. Otherwise Game Boy pulse and noise instruments are silent (the program warns you).
 
 **Some songs failed**
 Table entries can point at junk or at non-song data. Failures are listed with a reason; the other songs are unaffected.
@@ -226,7 +270,20 @@ Try `--xg` (for XG-capable synths) or `--rc` (drums on channel 16) instead of th
 For `soundfont`, make sure `-s` matches the engine's sample rate (the `detect` command shows it).
 
 **`ModuleNotFoundError: rich`**
-Run `pip install rich`.
+Run `pip install rich` (or `pip install -e .` / `pip install -r requirements.txt`).
+
+---
+
+## Development
+
+The package has no circular imports — each module only imports from
+modules "below" it in the list in [Project layout](#project-layout). A
+quick sanity check after editing:
+
+```bash
+python -m py_compile gba_mus_ripper/*.py
+python -m gba_mus_ripper --help
+```
 
 ---
 
@@ -235,6 +292,6 @@ Run `pip install rich`.
 This tool builds on the original **GBA Mus Ripper** by **berg8793**:
 <https://github.com/berg8793/gba-mus-ripper>
 
-That project is itself based on the GBA ROM sequence and sound font rippers by **Bregalad**, and the Sappy engine detector by **Bregalad and loveemu**. This version is a Python port merged into a single file with a reworked command-line interface.
+That project is itself based on the GBA ROM sequence and sound font rippers by **Bregalad**, and the Sappy engine detector by **Bregalad and loveemu**. This version is a Python port, split into a maintainable package with a reworked command-line interface.
 
 Only rip music from games you own, and respect the copyright of the original composers and publishers.

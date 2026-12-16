@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gba-mus-ripper"
+version = "2.1"
+description = "Rips music from GBA games using the Sappy (m4a/MusicPlayer2000) sound engine into MIDI + SoundFont2 files"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+authors = [
+    { name = "Bregalad" },
+    { name = "loveemu" },
+    { name = "berg8793" },
+]
+dependencies = [
+    "rich>=13.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/berg8793/gba-mus-ripper"
+
+[project.scripts]
+gba-mus-ripper = "gba_mus_ripper.cli:main"
+
+[tool.setuptools]
+packages = ["gba_mus_ripper"]
+
+[tool.setuptools.package-data]
+gba_mus_ripper = ["data/*.raw"]
